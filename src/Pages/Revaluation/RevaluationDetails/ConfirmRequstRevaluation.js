@@ -477,12 +477,12 @@ function RiskChip({ risk }) {
    EMAIL RECIPIENTS
 ========================================================= */
 
-function EmailRecipients({ settingGetAll }) {
+function EmailRecipients({ settingGetAll, functionGet }) {
+  const [recipients, setRecipients] = useState([]);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [recipients, setRecipients] = useState([]);
   const [editRecipients, setEditRecipients] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -490,6 +490,29 @@ function EmailRecipients({ settingGetAll }) {
     displayname: "",
     emailaddress: "",
   });
+
+  const navigate = useNavigate();
+
+  // ==========================================
+  // CHECK DUPLICATE EMAIL
+  // ==========================================
+  const isDuplicateEmail = (
+    email,
+    currentIndex = -1,
+    recipientList = recipients,
+  ) => {
+    const normalizedEmail = email?.trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      return false;
+    }
+
+    return recipientList.some(
+      (item, index) =>
+        index !== currentIndex &&
+        item.emailaddress?.trim().toLowerCase() === normalizedEmail,
+    );
+  };
 
   // ==========================================
   // LOAD RECIPIENTS
@@ -540,11 +563,30 @@ function EmailRecipients({ settingGetAll }) {
   // SAVE EDITED RECIPIENTS
   // ==========================================
   const handleSave = async () => {
+    const hasEmptyFields = editRecipients.some(
+      (item) => !item.displayname?.trim() || !item.emailaddress?.trim(),
+    );
+
+    const emailAddresses = editRecipients.map((item) =>
+      item.emailaddress?.trim().toLowerCase(),
+    );
+
+    const hasDuplicateEmails =
+      new Set(emailAddresses).size !== emailAddresses.length;
+
+    if (hasEmptyFields) {
+      return;
+    }
+
+    if (hasDuplicateEmails) {
+      return;
+    }
+
     try {
       setSaving(true);
 
-      // for (const recipient of editRecipients) {
-      await EmailRecipientEdit(editRecipients);
+      //for (const recipient of editRecipients) {
+      await EmailRecipientEdit();
       // }
 
       setRecipients(
@@ -555,7 +597,14 @@ function EmailRecipients({ settingGetAll }) {
 
       setEditing(false);
     } catch (error) {
-      console.error("Failed to save recipient changes:", error);
+      const errorMessage =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to update email recipients";
+
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
+      setLoading(false);
     } finally {
       setSaving(false);
     }
@@ -597,10 +646,8 @@ function EmailRecipients({ settingGetAll }) {
         created_by: sessionStorage.getItem("UserId"),
       };
 
-      console.log("Recipient Add Payload:", payload);
-
       const response = await fetch(
-        "http://10.10.0.115:8095/vendor-reevaluation/settings/recipients",
+        "http://10.50.20.89:9091/vendor-reevaluation/settings/recipients",
         {
           method: "POST",
           headers: {
@@ -608,35 +655,35 @@ function EmailRecipients({ settingGetAll }) {
           },
           body: JSON.stringify(payload),
         },
-        setLoading(true),
       );
 
       const data = await response.json();
 
       if (!response.ok) {
-        console.error("API Error:", data);
-
         throw new Error(data?.detail || "Failed to add email recipient");
       }
 
-      console.log("Recipient added successfully:", data);
-
       return data;
     } catch (error) {
-      console.error("Failed to add email recipient:", error);
+      const errorMessage =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to add email recipient";
+
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
 
       throw error;
-    } finally {
-      setLoading(false);
     }
   };
+
   // ==========================================
   // EDIT RECIPIENT API
   // ==========================================
-  const EmailRecipientEdit = async (editRecipients) => {
+  const EmailRecipientEdit = async () => {
     try {
       const payload = {
-        recipients: editRecipients.map((recipient) => ({
+        recipients: recipients.map((recipient) => ({
           cc_master_id: recipient.ccmasterid,
           display_name: recipient.displayname?.trim() || "",
           email_address: recipient.emailaddress?.trim() || "",
@@ -644,10 +691,8 @@ function EmailRecipients({ settingGetAll }) {
         modified_by: sessionStorage.getItem("UserId"),
       };
 
-      console.log("Recipient Edit Payload:", payload);
-
       const response = await fetch(
-        "http://10.10.0.115:8095/vendor-reevaluation/settings/recipients/update",
+        "http://10.50.20.89:9091/vendor-reevaluation/settings/recipients/update",
         {
           method: "POST",
           headers: {
@@ -655,28 +700,28 @@ function EmailRecipients({ settingGetAll }) {
           },
           body: JSON.stringify(payload),
         },
-        setLoading(true),
       );
 
       const data = await response.json();
 
       if (!response.ok) {
-        console.error("API Error:", data);
-
         throw new Error(data?.detail || "Failed to edit email recipient");
       }
 
-      console.log("Recipient edited successfully:", data);
-
       return data;
     } catch (error) {
-      console.error("Failed to edit email recipient:", error);
+      const errorMessage =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to edit email recipient";
+
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
 
       throw error;
-    } finally {
-      setLoading(false);
     }
   };
+
   // ==========================================
   // REMOVE RECIPIENT API
   // ==========================================
@@ -687,10 +732,8 @@ function EmailRecipients({ settingGetAll }) {
         modified_by: sessionStorage.getItem("UserId"),
       };
 
-      console.log("Remove Recipient Payload:", payload);
-
       const response = await fetch(
-        "http://10.10.0.115:8095/vendor-reevaluation/settings/recipients/remove",
+        "http://10.50.20.89:9091/vendor-reevaluation/settings/recipients/remove",
         {
           method: "POST",
           headers: {
@@ -698,7 +741,6 @@ function EmailRecipients({ settingGetAll }) {
           },
           body: JSON.stringify(payload),
         },
-        setLoading(true),
       );
 
       const data = await response.json();
@@ -707,16 +749,20 @@ function EmailRecipients({ settingGetAll }) {
         throw new Error(data?.detail || "Failed to remove email recipient");
       }
 
-      console.log("Recipient removed successfully:", data);
-
       return data;
     } catch (error) {
-      console.error("Failed to remove recipient:", error);
+      const errorMessage =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to remove email recipient";
+
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
+
       throw error;
-    } finally {
-      setLoading(false);
     }
   };
+
   // ==========================================
   // ADD RECIPIENT
   // ==========================================
@@ -725,46 +771,54 @@ function EmailRecipients({ settingGetAll }) {
       return;
     }
 
+    // Prevent duplicate email
+    if (isDuplicateEmail(newRecipient.emailaddress)) {
+      return;
+    }
+
     try {
       setSaving(true);
 
       const responseData = await EmailRecipientAdd();
 
-      console.log(responseData);
-
-      /*
-        If API returns the newly created recipient,
-        use the API response.
- 
-        Otherwise use the values entered by the user.
-      */
-
       const recipient = {
         ccmasterid:
-          responseData?.ccmasterid ?? responseData?.data?.ccmasterid ?? null,
+          responseData?.ccmasterid ??
+          responseData?.data?.ccmasterid ??
+          responseData?.data?.cc_master_id ??
+          responseData?.cc_master_id ??
+          null,
 
         displayname:
-          responseData?.data?.displayname ?? newRecipient.displayname.trim(),
+          responseData?.data?.displayname ??
+          responseData?.data?.display_name ??
+          newRecipient.displayname.trim(),
 
         emailaddress:
-          responseData?.data?.emailaddress ?? newRecipient.emailaddress.trim(),
+          responseData?.data?.emailaddress ??
+          responseData?.data?.email_address ??
+          newRecipient.emailaddress.trim(),
       };
 
-      // update normal list
       setRecipients((prev) => [...prev, recipient]);
-
-      // update edit list also
       setEditRecipients((prev) => [...prev, recipient]);
 
-      // clear form
       setNewRecipient({
         displayname: "",
         emailaddress: "",
       });
 
+      functionGet();
       setAdding(false);
     } catch (error) {
-      console.error("Add recipient failed:", error);
+      const errorMessage =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to add email recipient";
+
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
+      setLoading(false);
     } finally {
       setSaving(false);
     }
@@ -783,7 +837,7 @@ function EmailRecipients({ settingGetAll }) {
   };
 
   // ==========================================
-  // REMOVE FROM EDIT LIST
+  // REMOVE RECIPIENT
   // ==========================================
   const handleRemoveRecipient = async (index) => {
     try {
@@ -800,14 +854,35 @@ function EmailRecipients({ settingGetAll }) {
       setRecipients((prev) =>
         prev.filter((item) => item.ccmasterid !== recipient.ccmasterid),
       );
+      setEditing(false);
     } catch (error) {
-      console.error("Remove recipient failed:", error);
+      const errorMessage =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to remove email recipient";
+
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
+      setLoading(false);
     }
   };
 
+  // ==========================================
+  // SAVE BUTTON VALIDATION
+  // ==========================================
+  const hasEmptyEditFields = editRecipients.some(
+    (item) => !item.displayname?.trim() || !item.emailaddress?.trim(),
+  );
+
+  const hasDuplicateEditEmails = editRecipients.some((item, index) =>
+    isDuplicateEmail(item.emailaddress, index, editRecipients),
+  );
+
+  const isDuplicateNewEmail = isDuplicateEmail(newRecipient.emailaddress);
+
   return (
     <Card>
-      {/* ================= HEADER ================= */}
+      {/* HEADER */}
       <Box
         sx={{
           px: 2.5,
@@ -851,21 +926,10 @@ function EmailRecipients({ settingGetAll }) {
             >
               Email Notification Recipients
             </Typography>
-
-            <Typography
-              sx={{
-                mt: 0.25,
-                fontSize: 11,
-                color: "#64748B",
-                fontFamily: "Poppins, sans-serif",
-              }}
-            >
-              People who receive vendor revaluation notifications.
-            </Typography>
           </Box>
         </Box>
 
-        {/* ================= HEADER ACTIONS ================= */}
+        {/* HEADER ACTIONS */}
         <Box
           sx={{
             display: "flex",
@@ -886,7 +950,6 @@ function EmailRecipients({ settingGetAll }) {
                 fontWeight: 600,
                 fontFamily: "Poppins, sans-serif",
                 borderRadius: "7px",
-
                 "&:hover": {
                   backgroundColor: "#EFF6FF",
                 },
@@ -914,14 +977,10 @@ function EmailRecipients({ settingGetAll }) {
               Edit
             </Button>
           ) : (
-            <Box
-              sx={{
-                display: "flex",
-                gap: 1,
-              }}
-            >
+            <Box sx={{ display: "flex", gap: 1 }}>
               <Button
                 onClick={handleCancel}
+                disabled={saving}
                 startIcon={<CloseOutlinedIcon sx={{ fontSize: 15 }} />}
                 sx={{
                   minWidth: "auto",
@@ -937,6 +996,9 @@ function EmailRecipients({ settingGetAll }) {
 
               <Button
                 onClick={handleSave}
+                disabled={
+                  saving || hasEmptyEditFields || hasDuplicateEditEmails
+                }
                 startIcon={<CheckIcon sx={{ fontSize: 15 }} />}
                 sx={{
                   minWidth: "auto",
@@ -947,7 +1009,7 @@ function EmailRecipients({ settingGetAll }) {
                   fontWeight: 600,
                 }}
               >
-                Save
+                {saving ? "Saving..." : "Save"}
               </Button>
             </Box>
           )}
@@ -956,7 +1018,7 @@ function EmailRecipients({ settingGetAll }) {
 
       <Divider />
 
-      {/* ================= ADD RECIPIENT ================= */}
+      {/* ADD RECIPIENT */}
       {adding && (
         <Box
           sx={{
@@ -980,14 +1042,12 @@ function EmailRecipients({ settingGetAll }) {
           <Box
             sx={{
               display: "grid",
-
               gridTemplateColumns: {
                 xs: "1fr",
                 sm: "1fr 1.3fr auto",
               },
-
               gap: 1,
-              alignItems: "center",
+              alignItems: "start",
             }}
           >
             {/* NAME */}
@@ -1011,12 +1071,17 @@ function EmailRecipients({ settingGetAll }) {
               disabled={saving}
             />
 
-            {/* EMAIL */}
+            {/* EMAIL WITH DUPLICATE VALIDATION */}
             <TextField
               sx={{
                 "& .MuiInputBase-input": {
                   fontFamily: "Poppins, sans-serif",
                   fontSize: "12px",
+                },
+                "& .MuiFormHelperText-root": {
+                  fontFamily: "Poppins, sans-serif",
+                  fontSize: "10px",
+                  mx: 0,
                 },
               }}
               value={newRecipient.emailaddress}
@@ -1031,16 +1096,18 @@ function EmailRecipients({ settingGetAll }) {
               size='small'
               fullWidth
               disabled={saving}
+              error={isDuplicateNewEmail}
+              helperText={
+                isDuplicateNewEmail ? "This email address already exists." : " "
+              }
             />
 
-            <Box
-              sx={{
-                display: "flex",
-                gap: 1,
-              }}
-            >
+            <Box sx={{ display: "flex", gap: 1 }}>
               <Button
-                sx={{ fontFamily: "Poppins, sans-serif", fontSize: "12px" }}
+                sx={{
+                  fontFamily: "Poppins, sans-serif",
+                  fontSize: "12px",
+                }}
                 variant='outlined'
                 onClick={handleCancelAdd}
                 disabled={saving}
@@ -1049,13 +1116,17 @@ function EmailRecipients({ settingGetAll }) {
               </Button>
 
               <Button
-                sx={{ fontFamily: "Poppins, sans-serif", fontSize: "12px" }}
+                sx={{
+                  fontFamily: "Poppins, sans-serif",
+                  fontSize: "12px",
+                }}
                 variant='contained'
                 onClick={handleAddRecipient}
                 disabled={
                   saving ||
                   !newRecipient.displayname.trim() ||
-                  !newRecipient.emailaddress.trim()
+                  !newRecipient.emailaddress.trim() ||
+                  isDuplicateNewEmail
                 }
               >
                 {saving ? "Adding..." : "Add"}
@@ -1065,7 +1136,7 @@ function EmailRecipients({ settingGetAll }) {
         </Box>
       )}
 
-      {/* ================= TABLE ================= */}
+      {/* TABLE */}
       <Table size='small'>
         <TableHead>
           <TableRow sx={{ backgroundColor: "#F8FAFC" }}>
@@ -1098,94 +1169,122 @@ function EmailRecipients({ settingGetAll }) {
             )}
           </TableRow>
         </TableHead>
+
         {loading ? (
           <TableBody>
             <TableRow>
-              <TableCell align='center' colSpan={2}>
-                {" "}
+              <TableCell align='center' colSpan={editing ? 3 : 2}>
                 <CircularProgress />
               </TableCell>
             </TableRow>
           </TableBody>
         ) : (
           <TableBody>
-            {editRecipients.map((recipient, index) => (
-              <TableRow
-                key={
-                  recipient.ccmasterid ?? `${recipient.emailaddress}-${index}`
-                }
-              >
-                {/* NAME */}
-                <TableCell sx={bodyCellStyle}>
-                  {editing ? (
-                    <TextField
-                      sx={{
-                        "& .MuiInputBase-input": {
-                          fontFamily: "Poppins, sans-serif",
-                          fontSize: "12px",
-                        },
-                      }}
-                      value={recipient.displayname ?? ""}
-                      onChange={(e) =>
-                        handleChange(index, "displayname", e.target.value)
-                      }
-                      size='small'
-                      fullWidth
-                    />
-                  ) : (
-                    <Typography
-                      sx={{ fontSize: 12, fontFamily: "Poppins, sans-serif" }}
-                    >
-                      {recipient.displayname || "-"}
-                    </Typography>
-                  )}
-                </TableCell>
+            {editRecipients.map((recipient, index) => {
+              const duplicateEmail = isDuplicateEmail(
+                recipient.emailaddress,
+                index,
+                editRecipients,
+              );
 
-                {/* EMAIL */}
-                <TableCell sx={bodyCellStyle}>
-                  {editing ? (
-                    <TextField
-                      sx={{
-                        "& .MuiInputBase-input": {
+              return (
+                <TableRow
+                  key={
+                    recipient.ccmasterid ?? `${recipient.emailaddress}-${index}`
+                  }
+                >
+                  {/* NAME */}
+                  <TableCell sx={bodyCellStyle}>
+                    {editing ? (
+                      <TextField
+                        sx={{
+                          "& .MuiInputBase-input": {
+                            fontFamily: "Poppins, sans-serif",
+                            fontSize: "12px",
+                          },
+                        }}
+                        value={recipient.displayname ?? ""}
+                        onChange={(e) =>
+                          handleChange(index, "displayname", e.target.value)
+                        }
+                        size='small'
+                        fullWidth
+                        disabled={saving}
+                      />
+                    ) : (
+                      <Typography
+                        sx={{
+                          fontSize: 12,
                           fontFamily: "Poppins, sans-serif",
-                          fontSize: "12px",
-                        },
-                      }}
-                      type='email'
-                      value={recipient.emailaddress ?? ""}
-                      onChange={(e) =>
-                        handleChange(index, "emailaddress", e.target.value)
-                      }
-                      size='small'
-                      fullWidth
-                    />
-                  ) : (
-                    <Typography
-                      sx={{ fontSize: 12, fontFamily: "Poppins, sans-serif" }}
-                    >
-                      {recipient.emailaddress || "-"}
-                    </Typography>
-                  )}
-                </TableCell>
-
-                {/* DELETE */}
-                {editing && (
-                  <TableCell
-                    sx={{
-                      ...bodyCellStyle,
-                      textAlign: "center",
-                    }}
-                  >
-                    <IconButton
-                      size='small'
-                      onClick={() => handleRemoveRecipient(index)}
-                    >
-                      <CloseIcon sx={{ fontSize: 16 }} />
-                    </IconButton>
+                        }}
+                      >
+                        {recipient.displayname || "-"}
+                      </Typography>
+                    )}
                   </TableCell>
-                )}
-              </TableRow>
-            ))}
+
+                  {/* EMAIL WITH DUPLICATE VALIDATION */}
+                  <TableCell sx={bodyCellStyle}>
+                    {editing ? (
+                      <TextField
+                        sx={{
+                          "& .MuiInputBase-input": {
+                            fontFamily: "Poppins, sans-serif",
+                            fontSize: "12px",
+                          },
+                          "& .MuiFormHelperText-root": {
+                            fontFamily: "Poppins, sans-serif",
+                            fontSize: "10px",
+                            mx: 0,
+                          },
+                        }}
+                        type='email'
+                        value={recipient.emailaddress ?? ""}
+                        onChange={(e) =>
+                          handleChange(index, "emailaddress", e.target.value)
+                        }
+                        size='small'
+                        fullWidth
+                        disabled={saving}
+                        error={duplicateEmail}
+                        helperText={
+                          duplicateEmail
+                            ? "This email address already exists."
+                            : " "
+                        }
+                      />
+                    ) : (
+                      <Typography
+                        sx={{
+                          fontSize: 12,
+                          fontFamily: "Poppins, sans-serif",
+                        }}
+                      >
+                        {recipient.emailaddress || "-"}
+                      </Typography>
+                    )}
+                  </TableCell>
+
+                  {/* DELETE */}
+                  {editing && (
+                    <TableCell
+                      sx={{
+                        ...bodyCellStyle,
+                        textAlign: "center",
+                      }}
+                    >
+                      <IconButton
+                        size='small'
+                        disabled={saving}
+                        onClick={() => handleRemoveRecipient(index)}
+                      >
+                        <CloseIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
 
             {editRecipients.length === 0 && (
               <TableRow>
@@ -1270,7 +1369,7 @@ function EmailTemplate({
       console.log("Email Template Payload:", payload);
 
       const response = await fetch(
-        "http://10.10.0.115:8095/vendor-reevaluation/settings/email-template",
+        "http://10.50.20.89:9091/vendor-reevaluation/settings/email-template",
         {
           method: "POST",
           headers: {
@@ -1347,8 +1446,13 @@ function EmailTemplate({
         });
 
         setEditing(false);
-      } catch (error) {
-        console.error("Save failed:", error);
+      } catch (err) {
+        const errorMessage =
+          err.response?.data?.message || err.message || "Login failed";
+        console.log(err);
+        navigate("/ErrorHandling");
+        sessionStorage.setItem("errormessge", errorMessage);
+        setLoading(false);
 
         // Keep edit mode open if API fails
       } finally {
@@ -1697,10 +1801,12 @@ export default function ConfirmRequstRevaluation({ onClose, allSelected }) {
   const [resultMessage, setResultMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const navigate = useNavigate();
+
   const getSetting = async () => {
     try {
       const response = await fetch(
-        "http://10.10.0.115:8095/vendor-reevaluation/settings",
+        "http://10.50.20.89:9091/vendor-reevaluation/settings",
         {
           method: "GET",
           headers: {
@@ -1712,9 +1818,13 @@ export default function ConfirmRequstRevaluation({ onClose, allSelected }) {
       const data = await response.json();
       setSettingGetAll(data);
       return data;
-    } catch (error) {
-      console.error("Failed to get settings:", error);
-      throw error;
+    } catch (err) {
+      const errorMessage =
+        err.response?.data?.message || err.message || "Login failed";
+      console.log(err);
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
+      setLoading(false);
     }
   };
 
@@ -1731,7 +1841,7 @@ export default function ConfirmRequstRevaluation({ onClose, allSelected }) {
     const payload = {
       vendor_accounts: allSelected,
       trigger_reason: "",
-      triggered_by: sessionStorage.getItem("Prospect_id"),
+      triggered_by: sessionStorage.getItem("UserId"),
       email_override: {
         use_override: popoverselection === "Edit_default_settings",
         subject: "Vendor Reevaluation -reg",
@@ -1741,7 +1851,7 @@ export default function ConfirmRequstRevaluation({ onClose, allSelected }) {
 
     try {
       const response = await fetch(
-        "http://10.10.0.115:8095/vendor-reevaluation/initiate",
+        "http://10.50.20.89:9091/vendor-reevaluation/initiate",
         {
           method: "POST",
           headers: {
@@ -1761,14 +1871,23 @@ export default function ConfirmRequstRevaluation({ onClose, allSelected }) {
         );
       }
 
-      setSettingGetAll(data);
+      if (data.status) {
+        setSettingGetAll(data);
 
-      // Success
-      setResultType("success");
-      setResultMessage(
-        "The reevaluation request has been initiated successfully. Email notifications have been sent to the selected vendor contacts.",
-      );
-      setResultModalOpen(true);
+        // Success
+        setResultType("success");
+        setResultMessage(
+          "The reevaluation request has been initiated successfully. Email notifications have been sent to the selected vendor contacts.",
+        );
+        setResultModalOpen(true);
+      } else {
+        // Error
+        setResultType("error");
+        setResultMessage(
+          data?.message || "Something went wrong. Please try again.",
+        );
+        setResultModalOpen(true);
+      }
     } catch (error) {
       console.error("Vendor reevaluation failed:", error);
 
@@ -1781,6 +1900,10 @@ export default function ConfirmRequstRevaluation({ onClose, allSelected }) {
     } finally {
       setLoading(false);
     }
+  };
+
+  const functionGetSetting = () => {
+    getSetting();
   };
 
   return (
@@ -2161,7 +2284,10 @@ export default function ConfirmRequstRevaluation({ onClose, allSelected }) {
                       lg: 6,
                     }}
                   >
-                    <EmailRecipients settingGetAll={settingGetAll} />
+                    <EmailRecipients
+                      settingGetAll={settingGetAll}
+                      functionGet={functionGetSetting}
+                    />
                   </Grid>
 
                   {/* EMAIL TEMPLATE */}

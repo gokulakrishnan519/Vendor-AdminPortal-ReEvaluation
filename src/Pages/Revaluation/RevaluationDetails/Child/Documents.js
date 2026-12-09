@@ -61,7 +61,7 @@ export default function Documents() {
 
     try {
       const response = await axios.post(
-        "http://10.10.0.115:8095/api/vendor-onboarding/file-content/fetch",
+        "http://10.50.20.89:9091/api/vendor-onboarding/file-content/fetch",
         {
           AttachmentId: cert?.ATTACHMENTID,
           ProspectId: formData?.PROSPECT_ID,
@@ -103,7 +103,7 @@ export default function Documents() {
 
     try {
       const response = await axios.post(
-        "http://10.10.0.115:8095/api/vendor-onboarding/file-content/fetch",
+        "http://10.50.20.89:9091/api/vendor-onboarding/file-content/fetch",
         {
           AttachmentId: cert?.ATTACHMENTID,
           ProspectId: formData?.PROSPECT_ID,
@@ -296,7 +296,7 @@ export default function Documents() {
               )}
 
               {/* Certificate Details */}
-              <Box sx={{ mt: 2, p: 2, bgcolor: "#f9f9f9", borderRadius: 1 }}>
+              {/* <Box sx={{ mt: 2, p: 2, bgcolor: "#f9f9f9", borderRadius: 1 }}>
                 <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
                   📄 {currentCert.ATTACHMENTNAME}
                 </Typography>
@@ -308,7 +308,7 @@ export default function Documents() {
                 <Typography sx={{ fontSize: 11, color: "#777" }}>
                   Valid Until: {currentCert.VALIDUNTIL}
                 </Typography>
-              </Box>
+              </Box> */}
             </>
           ) : (
             <Typography>No Certificate Selected</Typography>

@@ -168,11 +168,18 @@ export default function RequestRevaluation({ onClose, data }) {
   console.log(data);
 
   const allSelected =
-    vendors?.length > 0 && selected?.length === vendors?.length;
+    vendors?.filter((vendor) => vendor.email?.trim()).length > 0 &&
+    vendors
+      ?.filter((vendor) => vendor.email?.trim())
+      .every((vendor) => selected.includes(vendor.vendoraccount));
 
   const handleSelectAll = (event) => {
     if (event.target.checked) {
-      setSelected(vendors.map((vendor) => vendor.vendoraccount));
+      setSelected(
+        vendors
+          .filter((vendor) => vendor.email?.trim())
+          .map((vendor) => vendor.vendoraccount),
+      );
     } else {
       setSelected([]);
     }
@@ -270,21 +277,23 @@ export default function RequestRevaluation({ onClose, data }) {
             }}
           >
             {/* Select all */}
+
             <Box
               sx={{
-                height: "40px",
-                display: "flex",
-                alignItems: "center",
                 px: "13px",
+                py: 1,
                 borderBottom: "1px solid #D8D8D8",
               }}
             >
+              {/* Select All and Search */}
               <Grid
                 sx={{
                   display: "flex",
                   alignItems: "center",
-                  width: "100%",
                   justifyContent: "space-between",
+                  width: "100%",
+                  minHeight: "28px",
+                  gap: 1,
                 }}
               >
                 {/* Select All */}
@@ -292,6 +301,7 @@ export default function RequestRevaluation({ onClose, data }) {
                   sx={{
                     display: "flex",
                     alignItems: "center",
+                    flexShrink: 0,
                   }}
                 >
                   <Checkbox
@@ -319,27 +329,40 @@ export default function RequestRevaluation({ onClose, data }) {
                 </Grid>
 
                 {/* Search */}
-                <Grid>
-                  <TextField
-                    size='small'
-                    placeholder='Search...'
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    sx={{
-                      width: 180,
-                      ml: 2,
-                      "& .MuiInputBase-root": {
-                        height: 28,
-                        fontSize: "11px",
-                        fontFamily: "Poppins, sans-serif",
-                      },
-                      "& .MuiInputBase-input": {
-                        padding: "4px 8px",
-                      },
-                    }}
-                  />
-                </Grid>
+                <TextField
+                  size='small'
+                  placeholder='Search...'
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  sx={{
+                    width: 180,
+                    flexShrink: 0,
+                    "& .MuiInputBase-root": {
+                      height: 28,
+                      fontSize: "11px",
+                      fontFamily: "Poppins, sans-serif",
+                    },
+                    "& .MuiInputBase-input": {
+                      padding: "4px 8px",
+                    },
+                  }}
+                />
               </Grid>
+
+              {/* Information */}
+              <Typography
+                sx={{
+                  mt: 0.75,
+                  fontSize: "10px",
+                  color: "#808080",
+                  fontFamily: "Poppins, sans-serif",
+                  lineHeight: 1.5,
+                }}
+              >
+                Only vendors with email addresses can be selected. If a vendor
+                does not have an email address, please update it in the Vendor
+                Master in D365 Dynamics.
+              </Typography>
             </Box>
 
             <TableContainer
@@ -348,8 +371,8 @@ export default function RequestRevaluation({ onClose, data }) {
               sx={{
                 borderRadius: 0,
                 overflowX: "auto",
-                maxHeight: "50vh",
-                minHeight: "50vh",
+                maxHeight: "40vh",
+                minHeight: "40vh",
                 position: "relative",
               }}
             >
@@ -369,6 +392,7 @@ export default function RequestRevaluation({ onClose, data }) {
                   <TableRow sx={{ backgroundColor: "#F5F5F5" }}>
                     <TableCell sx={headerText}>Vendor Account No</TableCell>
                     <TableCell sx={headerText}> Prospect ID </TableCell>
+                    <TableCell sx={headerText}> Email </TableCell>
                     <TableCell sx={headerText}> Vendor Name </TableCell>
                     <TableCell sx={headerText}> Risk Level </TableCell>
                     <TableCell sx={headerText}> Last Revaluation </TableCell>
@@ -383,129 +407,142 @@ export default function RequestRevaluation({ onClose, data }) {
                 </TableHead>
                 {/* TABLE BODY */}
                 <TableBody>
-                  {filteredVendors?.map((vendor) => {
-                    const checked = selected.includes(vendor.vendoraccount);
-                    return (
-                      <TableRow key={vendor.vendoraccount}>
-                        {/* Account number */}
-                        <TableCell>
-                          <Box sx={{ display: "flex", alignItems: "center" }}>
-                            <Checkbox
-                              checked={checked}
-                              onChange={() =>
-                                handleSelectVendor(vendor.vendoraccount)
-                              }
-                              size='small'
-                              sx={{
-                                p: 0,
-                                mr: "7px",
-                                color: "#333",
-                                "&.Mui-checked": { color: "#333" },
-                                "& .MuiSvgIcon-root": { fontSize: 17 },
-                              }}
-                            />
+                  {[...(filteredVendors || [])]
+                    .sort((a, b) => {
+                      if (a.email && !b.email) return -1;
+                      if (!a.email && b.email) return 1;
+                      return 0;
+                    })
+                    .map((vendor) => {
+                      const checked = selected.includes(vendor.vendoraccount);
+                      return (
+                        <TableRow key={vendor.vendoraccount}>
+                          {/* Account number */}
+                          <TableCell>
+                            <Box sx={{ display: "flex", alignItems: "center" }}>
+                              <Checkbox
+                                disabled={!vendor.email?.trim()}
+                                checked={checked}
+                                onChange={() =>
+                                  handleSelectVendor(vendor.vendoraccount)
+                                }
+                                size='small'
+                                sx={{
+                                  p: 0,
+                                  mr: "7px",
+                                  color: "#333",
+                                  "&.Mui-checked": { color: "#333" },
+                                  "& .MuiSvgIcon-root": { fontSize: 17 },
+                                }}
+                              />
+                              <Typography sx={bodyText}>
+                                {vendor.vendoraccount}
+                              </Typography>
+                            </Box>
+                          </TableCell>
+                          {/* Prospect ID */}
+                          <TableCell>
                             <Typography sx={bodyText}>
-                              {vendor.vendoraccount}
+                              {vendor.prospectid}
                             </Typography>
-                          </Box>
-                        </TableCell>
-                        {/* Prospect ID */}
-                        <TableCell>
-                          <Typography sx={bodyText}>
-                            {vendor.prospectid}
-                          </Typography>
-                        </TableCell>
-                        {/* Vendor name */}
-                        <TableCell>
-                          <Typography sx={bodyText}>
-                            {vendor.vendorname}
-                          </Typography>
-                        </TableCell>
-                        {/* Risk */}
-                        <TableCell>
-                          {/* <RiskBadge /> */}
+                          </TableCell>
+                          {/*Vendor Email*/}
+                          <TableCell>
+                            <Typography sx={bodyText}>
+                              {vendor.email || "-"}
+                            </Typography>
+                          </TableCell>
+                          {/* Vendor name */}
+                          <TableCell>
+                            <Typography sx={bodyText}>
+                              {vendor.vendorname}
+                            </Typography>
+                          </TableCell>
+                          {/* Risk */}
+                          <TableCell>
+                            {/* <RiskBadge /> */}
 
-                          {vendor.risklevel == null ? (
-                            "-"
-                          ) : (
-                            <Chip
-                              label={
-                                riskLabels[vendor.risklevel] ||
-                                vendor.risklevel ||
-                                "-"
-                              }
-                              size='small'
-                              sx={{
-                                backgroundColor:
-                                  riskColors[vendor.risklevel]?.bg,
-                                color: riskColors[vendor.risklevel]?.color,
-                                ...chipStyle,
-                              }}
-                            />
-                          )}
-                        </TableCell>
-                        {/* Last Revaluation */}
-                        <TableCell>
-                          <Typography sx={bodyText}>
-                            {vendor.lastreevaluation || "-"}
-                          </Typography>
-                        </TableCell>
-                        {/* Next Revaluation */}
-                        <TableCell>
-                          <Typography sx={bodyText}>
-                            {vendor.nextreevaluationdate || "-"}
-                          </Typography>
-                        </TableCell>
-                        {/* Document */}
-                        <TableCell align='center'>
-                          {vendor.documentstatus == null ||
-                          vendor.documentstatus == "-" ? (
-                            "-"
-                          ) : (
-                            <Chip
-                              label={
-                                documentStatusLabels[vendor.documentstatus] ||
-                                vendor.documentstatus ||
-                                "-"
-                              }
-                              size='small'
-                              sx={{
-                                backgroundColor:
-                                  documentStatusColors[vendor.documentstatus]
-                                    ?.bg,
-                                color:
-                                  documentStatusColors[vendor.documentstatus]
-                                    ?.color,
-                                ...chipStyle,
-                              }}
-                            />
-                          )}
-                        </TableCell>
-                        {/* Status */}
-                        <TableCell align='center'>
-                          {/* <StatusBadge /> */}
-                          {vendor.status == null ? (
-                            "-"
-                          ) : (
-                            <Chip
-                              label={
-                                statusLabels[vendor.status] ||
-                                vendor.status ||
-                                "-"
-                              }
-                              size='small'
-                              sx={{
-                                backgroundColor:
-                                  statusColors[vendor.status]?.bg,
-                                color: statusColors[vendor.status]?.color,
-                                ...chipStyle,
-                              }}
-                            />
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
+                            {vendor.risklevel == null ? (
+                              "-"
+                            ) : (
+                              <Chip
+                                label={
+                                  riskLabels[vendor.risklevel] ||
+                                  vendor.risklevel ||
+                                  "-"
+                                }
+                                size='small'
+                                sx={{
+                                  backgroundColor:
+                                    riskColors[vendor.risklevel]?.bg,
+                                  color: riskColors[vendor.risklevel]?.color,
+                                  ...chipStyle,
+                                }}
+                              />
+                            )}
+                          </TableCell>
+                          {/* Last Revaluation */}
+                          <TableCell>
+                            <Typography sx={bodyText}>
+                              {vendor.lastreevaluation || "-"}
+                            </Typography>
+                          </TableCell>
+                          {/* Next Revaluation */}
+                          <TableCell>
+                            <Typography sx={bodyText}>
+                              {vendor.nextreevaluationdate || "-"}
+                            </Typography>
+                          </TableCell>
+                          {/* Document */}
+                          <TableCell align='center'>
+                            {vendor.documentstatus == null ||
+                            vendor.documentstatus == "-" ? (
+                              "-"
+                            ) : (
+                              <Chip
+                                label={
+                                  documentStatusLabels[vendor.documentstatus] ||
+                                  vendor.documentstatus ||
+                                  "-"
+                                }
+                                size='small'
+                                sx={{
+                                  backgroundColor:
+                                    documentStatusColors[vendor.documentstatus]
+                                      ?.bg,
+                                  color:
+                                    documentStatusColors[vendor.documentstatus]
+                                      ?.color,
+                                  ...chipStyle,
+                                }}
+                              />
+                            )}
+                          </TableCell>
+                          {/* Status */}
+                          <TableCell align='center'>
+                            {/* <StatusBadge /> */}
+                            {vendor.status == null ? (
+                              "-"
+                            ) : (
+                              <Chip
+                                label={
+                                  statusLabels[vendor.status] ||
+                                  vendor.status ||
+                                  "-"
+                                }
+                                size='small'
+                                sx={{
+                                  backgroundColor:
+                                    statusColors[vendor.status]?.bg,
+                                  color: statusColors[vendor.status]?.color,
+                                  ...chipStyle,
+                                }}
+                              />
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                 </TableBody>
               </Table>
             </TableContainer>

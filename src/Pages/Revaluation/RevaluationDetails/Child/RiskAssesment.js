@@ -40,17 +40,14 @@ export default function RiskAssessment(props) {
     message: "",
     severity: "success",
   });
-  const [riskData, setRiskData] = useState(null);
+  const [riskData, setRiskData] = useState([]);
   const [overallriskLevel, setOverallRiskLevel] = useState("");
   const [allriskAssesmentData, setAllRiskAssesmentData] = useState(null);
 
   const [decision, setDecision] = useState("");
   const [comments, setComments] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const { formData } = useContext(UserContext);
   const [loading, setLoading] = useState(false);
-  const [details, setSelectVendorGroup] = useState("");
-  const [vendorGroupList, setVendorGropList] = useState([]);
   const [openDialog, setOpenDialog] = useState(false);
   const [dialogMessage, setDialogMessage] = useState("");
   const [dialogType, setDialogType] = useState(""); // save | submit
@@ -59,15 +56,16 @@ export default function RiskAssessment(props) {
   const navigate = useNavigate();
 
   const handleStatusChange = (index, value) => {
+    const isApplicable = value === true || value === "true";
+
     setRiskData((prev) =>
       prev.map((item, i) =>
         i === index
           ? {
               ...item,
-              is_applicable: value === "Yes",
-              status: value,
-              riskLevel: value === "No" ? "" : item.riskLevel,
-              risk_level: value === "No" ? null : item.risk_level,
+              is_applicable: isApplicable,
+              risk_level: isApplicable ? item.risk_level : "",
+              remarks: isApplicable ? item.remarks : "",
             }
           : item,
       ),
@@ -80,7 +78,6 @@ export default function RiskAssessment(props) {
         i === index
           ? {
               ...item,
-              riskLevel: value,
               risk_level: value,
             }
           : item,
@@ -99,7 +96,7 @@ export default function RiskAssessment(props) {
 
     try {
       const response = await axios.post(
-        "http://10.10.0.115:8095/vendor-reevaluation/risk-assessment",
+        "http://10.50.20.89:9091/vendor-reevaluation/risk-assessment",
         {
           reevaluation_id: props.revaluation_id,
         },
@@ -109,14 +106,8 @@ export default function RiskAssessment(props) {
 
       setAllRiskAssesmentData(response.data);
 
-      setRiskData(
-        (result?.details ?? []).map((item) => ({
-          ...item,
-          status: item.is_applicable === true ? "Yes" : "No",
-          riskLevel: item.risk_level ?? "",
-          remarks: item.remarks ?? "",
-        })),
-      );
+      setRiskData(response?.data?.data?.details);
+      console.log("ruririr", riskData);
 
       setOverallRiskLevel(result?.assessment?.overall_risk_level ?? "");
 
@@ -135,25 +126,31 @@ export default function RiskAssessment(props) {
   };
 
   const handleSubmit = async (type) => {
-    if (!riskData?.length) {
-      setErrorMessage("No risk assessment data available.");
-      return;
-    }
+    // Use API rows when available; otherwise use the default rows.
+    const detailsToSubmit =
+      Array.isArray(riskData) && riskData.length > 0
+        ? riskData
+        : defaultRiskData;
 
-    const missingStatus = riskData.some((item) => !item.status?.trim());
+    // Validate Applicable for every row.
+    const missingStatus = detailsToSubmit.some(
+      (item) => item.is_applicable !== true && item.is_applicable !== false,
+    );
 
-    if (missingStatus) {
+    if (type == "SUBMIT" && missingStatus) {
       setErrorMessage(
         "Please select Applicable for every risk assessment row.",
       );
       return;
     }
 
-    const missingRiskLevel = riskData.some(
-      (item) => item.status !== "No" && !item.riskLevel?.trim(),
+    // Validate risk level only when applicable is true.
+    const missingRiskLevel = detailsToSubmit.some(
+      (item) =>
+        item.is_applicable === true && !String(item.risk_level ?? "").trim(),
     );
 
-    if (missingRiskLevel) {
+    if (type == "SUBMIT" && missingRiskLevel) {
       setErrorMessage("Please select a Risk Level for every applicable row.");
       return;
     }
@@ -167,33 +164,40 @@ export default function RiskAssessment(props) {
       overall_risk_level: overallriskLevel,
       comments: comments.trim(),
       action_by: sessionStorage.getItem("UserId"),
-      details: riskData,
+
+      details: detailsToSubmit.map((item) => ({
+        ...item,
+        is_applicable: item.is_applicable === true,
+        risk_level: item.is_applicable === true ? item.risk_level : "",
+      })),
     };
 
     try {
+      console.log("Risk assessment payload:", payload);
+
       const response = await axios.post(
-        "http://10.10.0.115:8095/vendor-reevaluation/risk-assessment/save",
+        "http://10.50.20.89:9091/vendor-reevaluation/risk-assessment/save",
         payload,
       );
 
       if (response.data?.status) {
-        setDialogType(type == "COMPLETED" ? "Submit" : "");
+        setDialogType(type === "COMPLETED" ? "Submit" : "Save");
         setDialogMessage(
-          response.data.message || "Risk assessment completed successfully.",
+          response.data.message || "Risk assessment saved successfully.",
         );
         setOpenDialog(true);
       } else {
         setErrorMessage(
-          response.data?.message || "Unable to complete risk assessment.",
+          response.data?.message || "Unable to save risk assessment.",
         );
       }
     } catch (error) {
-      const errorMessage =
+      const message =
         error.response?.data?.message ||
         error.message ||
         "Something went wrong";
 
-      sessionStorage.setItem("errormessge", errorMessage);
+      sessionStorage.setItem("errormessge", message);
       navigate("/ErrorHandling");
     } finally {
       setLoading(false);
@@ -201,8 +205,10 @@ export default function RiskAssessment(props) {
   };
 
   useEffect(() => {
-    handleGetRiskAssesmentList();
-  }, []);
+    if (modal == false) {
+      handleGetRiskAssesmentList();
+    }
+  }, [modal]);
 
   const handleDialogOk = async () => {
     try {
@@ -221,21 +227,120 @@ export default function RiskAssessment(props) {
       // if (dialogType === "submit") {
       //   navigate("/your-route");
       // }
-    } catch (error) {
-      console.error("Error while loading data:", error);
+    } catch (err) {
+      const errorMessage =
+        err.response?.data?.message || err.message || "Login failed";
+      console.log(err);
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
+      setLoading(false);
     }
   };
 
   const reevaluationStatus = allriskAssesmentData?.data?.reevaluation?.status;
 
-  const assessmentStatus =
-    allriskAssesmentData?.data?.assessment?.assessment_status;
+  // const assessmentStatus =
+  //   allriskAssesmentData?.data?.assessment?.assessment_status;
 
-  const isEditable = ["SUBMITTED", "UNDER_REVIEW", "RESUBMITTED"].includes(
-    reevaluationStatus,
-  );
+  const isEditable = [
+    "SUBMITTED",
+    "UNDER_REVIEW",
+    "RESUBMITTED",
+    "MAIL_SENT",
+  ].includes(reevaluationStatus);
   //  &&
   // assessmentStatus !== "COMPLETED";
+
+  const [defaultRiskData, setDefaultRiskData] = useState([
+    {
+      id: 1,
+      process_name: "Manufacturing Process",
+      identified_risk: "Availability of machines",
+      is_applicable: "",
+      risk_level: "",
+      remarks: "",
+    },
+    {
+      id: 2,
+      process_name: "Material Inspection",
+      identified_risk: "Measuring instruments",
+      is_applicable: "",
+      risk_level: "",
+      remarks: "",
+    },
+    {
+      id: 3,
+      process_name: "Human Resources",
+      identified_risk: "Skilled personnel",
+      is_applicable: "",
+      risk_level: "",
+      remarks: "",
+    },
+    {
+      id: 4,
+      process_name: "Financial",
+      identified_risk: "Credit rating",
+      is_applicable: "",
+      risk_level: "",
+      remarks: "",
+    },
+    {
+      id: 5,
+      process_name: "On-Time Delivery",
+      identified_risk: "Schedule compliance",
+      is_applicable: "",
+      risk_level: "",
+      remarks: "",
+    },
+    {
+      id: 6,
+      process_name: "Logistics",
+      identified_risk: "Transportation",
+      is_applicable: "",
+      risk_level: "",
+      remarks: "",
+    },
+    {
+      id: 7,
+      process_name: "Service",
+      identified_risk: "Response to enquiry",
+      is_applicable: "",
+      risk_level: "",
+      remarks: "",
+    },
+    {
+      id: 8,
+      process_name: "Quality Assurance",
+      identified_risk: "Product consistency",
+      is_applicable: "",
+      risk_level: "",
+      remarks: "",
+    },
+  ]);
+  const handleDefaultRiskChange = (index, field, value) => {
+    setDefaultRiskData((prev) =>
+      prev.map((row, i) => {
+        if (i !== index) return row;
+
+        if (field === "is_applicable") {
+          const isApplicable = value === true || value === "true";
+
+          return {
+            ...row,
+            is_applicable: isApplicable,
+            risk_level: "",
+            remarks: "",
+            //risk_level: isApplicable ? row.risk_level : "",
+          };
+        }
+
+        return {
+          ...row,
+          [field]: value,
+        };
+      }),
+    );
+  };
 
   return (
     <div>
@@ -244,22 +349,6 @@ export default function RiskAssessment(props) {
       ) : (
         <Box sx={{ p: 3, backgroundColor: "white", mt: 3 }}>
           {/* Table */}
-
-          {/* <Snackbar
-            open={snackbar.open}
-            autoHideDuration={5000}
-            onClose={() => setSnackbar({ ...snackbar, open: false })}
-            anchorOrigin={{ vertical: "top", horizontal: "center" }}
-          >
-            <Alert
-              onClose={() => setSnackbar({ ...snackbar, open: false })}
-              severity={snackbar.severity}
-              variant="filled"
-              sx={{ width: "100%" }}
-            >
-              {snackbar.message}
-            </Alert>
-          </Snackbar> */}
 
           <Dialog open={openDialog} onClose={handleDialogOk}>
             <DialogTitle>{dialogType}</DialogTitle>
@@ -276,7 +365,7 @@ export default function RiskAssessment(props) {
           </Dialog>
 
           <Grid>
-            {isEditable ? (
+            {isEditable && (riskData?.length ?? 0) > 0 ? (
               <TableContainer sx={{ border: "1px solid #DDDEE0" }}>
                 <Table>
                   <TableHead sx={{ bgcolor: "#F5F5F5" }}>
@@ -315,36 +404,31 @@ export default function RiskAssessment(props) {
 
                           <TableCell sx={{ whiteSpace: "nowrap" }}>
                             <Select
-                              value={
-                                row.status === "Yes" ||
-                                row.is_applicable === true
-                                  ? "Yes"
-                                  : row.status === "No" ||
-                                      row.is_applicable === false
-                                    ? "No"
-                                    : ""
-                              }
+                              value={row.is_applicable ?? ""}
                               onChange={(e) =>
                                 handleStatusChange(index, e.target.value)
-                              }
-                              renderValue={(selected) =>
-                                selected || "Select Status"
                               }
                               displayEmpty
                               size='small'
                               sx={{ width: 150 }}
+                              renderValue={(selected) => {
+                                if (selected === true) return "Yes";
+                                if (selected === false) return "No";
+                                return "Select Status";
+                              }}
                             >
                               <MenuItem value='' disabled>
                                 Select the Status
                               </MenuItem>
-                              <MenuItem value='Yes'>Yes</MenuItem>
-                              <MenuItem value='No'>No</MenuItem>
+
+                              <MenuItem value={true}>Yes</MenuItem>
+                              <MenuItem value={false}>No</MenuItem>
                             </Select>
                           </TableCell>
 
                           <TableCell>
                             <Select
-                              value={row.riskLevel}
+                              value={row.risk_level}
                               onChange={(e) =>
                                 handleRiskLevelChange(index, e.target.value)
                               }
@@ -354,10 +438,10 @@ export default function RiskAssessment(props) {
                               displayEmpty
                               size='small'
                               sx={{ width: 150 }}
-                              disabled={row.status === "No"}
+                              disabled={row.is_applicable == false}
                             >
                               <MenuItem value='' disabled>
-                                {row.status === "No"
+                                {row.is_applicable === false
                                   ? "Not Applicable"
                                   : "Select the Risk Level"}
                               </MenuItem>
@@ -369,6 +453,7 @@ export default function RiskAssessment(props) {
 
                           <TableCell sx={{ verticalAlign: "top" }}>
                             <TextField
+                              disabled={row.is_applicable == false}
                               value={row.remarks}
                               onChange={(e) =>
                                 handleRemarksChange(index, e.target.value)
@@ -387,8 +472,7 @@ export default function RiskAssessment(props) {
                   )}
                 </Table>
               </TableContainer>
-            ) : allriskAssesmentData?.data?.reevaluation?.status ===
-              "MAIL_SENT" ? (
+            ) : isEditable && (riskData?.length ?? 0) == 0 ? (
               <TableContainer sx={{ border: "1px solid #DDDEE0" }}>
                 <Table>
                   <TableHead sx={{ bgcolor: "#F5F5F5" }}>
@@ -405,16 +489,109 @@ export default function RiskAssessment(props) {
                     </TableRow>
                   </TableHead>
 
-                  <TableBody>
-                    <TableRow>
-                      <TableCell colSpan={5} align='center'>
-                        No data available
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
+                  {loading ? (
+                    <TableBody>
+                      <TableRow>
+                        <TableCell colSpan={5} align='center'>
+                          <CircularProgress />
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  ) : (
+                    <TableBody>
+                      {defaultRiskData?.map((row, index) => (
+                        <TableRow key={index}>
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            {row.process_name}
+                          </TableCell>
+
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            {row.identified_risk}
+                          </TableCell>
+
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            <Select
+                              value={row.is_applicable ?? ""}
+                              onChange={(e) =>
+                                handleDefaultRiskChange(
+                                  index,
+                                  "is_applicable",
+                                  e.target.value,
+                                )
+                              }
+                              displayEmpty
+                              size='small'
+                              sx={{ width: 150 }}
+                              renderValue={(selected) => {
+                                if (selected === true) return "Yes";
+                                if (selected === false) return "No";
+                                return "Select Status";
+                              }}
+                            >
+                              <MenuItem value='' disabled>
+                                Select the Status
+                              </MenuItem>
+
+                              <MenuItem value={true}>Yes</MenuItem>
+                              <MenuItem value={false}>No</MenuItem>
+                            </Select>
+                          </TableCell>
+
+                          <TableCell>
+                            <Select
+                              value={row.risk_level}
+                              onChange={(e) =>
+                                handleDefaultRiskChange(
+                                  index,
+                                  "risk_level",
+                                  e.target.value,
+                                )
+                              }
+                              disabled={row.is_applicable == false}
+                              renderValue={(selected) =>
+                                selected || "Select the Risk Level"
+                              }
+                              displayEmpty
+                              size='small'
+                              sx={{ width: 150 }}
+                            >
+                              <MenuItem value='' disabled>
+                                {row.is_applicable == false
+                                  ? "Not Applicable"
+                                  : "Select the Risk Level"}
+                              </MenuItem>
+                              <MenuItem value='Low'>Low</MenuItem>
+                              <MenuItem value='Medium'>Medium</MenuItem>
+                              <MenuItem value='High'>High</MenuItem>
+                            </Select>
+                          </TableCell>
+
+                          <TableCell sx={{ verticalAlign: "top" }}>
+                            <TextField
+                              disabled={row.is_applicable == false}
+                              value={row.remarks}
+                              onChange={(e) =>
+                                handleDefaultRiskChange(
+                                  index,
+                                  "remarks",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder='Optional'
+                              multiline
+                              minRows={1}
+                              maxRows={3}
+                              size='small'
+                              sx={{ width: 180 }}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  )}
                 </Table>
               </TableContainer>
-            ) : (
+            ) : !isEditable && (riskData?.length ?? 0) > 0 ? (
               <TableContainer sx={{ border: "1px solid #DDDEE0" }}>
                 <Table>
                   <TableHead sx={{ bgcolor: "#F5F5F5" }}>
@@ -451,127 +628,70 @@ export default function RiskAssessment(props) {
                             {row.identified_risk}
                           </TableCell>
 
-                          <TableCell sx={{ whiteSpace: "nowrap" }}>
-                            {row.is_applicable === true ? "Yes" : "No"}
+                          <TableCell>
+                            {row.is_applicable === true ||
+                            row.is_applicable === "Yes"
+                              ? "Yes"
+                              : "No"}
                           </TableCell>
 
-                          <TableCell sx={{ whiteSpace: "nowrap" }}>
-                            {row.is_applicable
+                          <TableCell>
+                            {row.is_applicable === true ||
+                            row.is_applicable === "Yes"
                               ? row.risk_level || "-"
                               : "Not Applicable"}
                           </TableCell>
 
-                          <TableCell sx={{ whiteSpace: "nowrap" }}>
-                            {row.remarks || "-"}
-                          </TableCell>
+                          <TableCell>{row.remarks || "-"}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                   )}
                 </Table>
               </TableContainer>
-            )}
-            {/* {sessionStorage.getItem("RoleName") == "Risk Assessment" ? (
-              allriskAssesmentData?.assessment?.assessment_status  === "TO_EVALUATE" ? (
-                <>
-                  <Box
-                    sx={{
-                      mt: 2,
-                      textAlign: "right",
-                      backgroundColor: "#F9FAFC",
-                      p: 2,
-                      borderRadius: "10px",
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontFamily: "Poppins",
-                        fontSize: "14px",
-                        marginRight: "8px",
-                        fontWeight: 600,
-                      }}
-                    >
-                      Overall Risk Level{" "}
-                      <span style={{ color: "#E63946" }}>*</span>:
-                    </label>
- 
-                    <Select
-                      value={overallriskLevel}
-                      onChange={(e) => setOverallRiskLevel(e.target.value)}
-                      size="small"
-                      sx={{ width: 150, textAlign: "center" }}
-                    >
-                      <MenuItem value="Low">Low</MenuItem>
-                      <MenuItem value="Medium">Medium</MenuItem>
-                      <MenuItem value="High">High</MenuItem>
-                    </Select>
-                  </Box>
-                </>
-              ) : (
-                <Grid sx={{ mt: 3, display: "flex", gap: 2 }}>
-                  <Typography
-                    sx={{
-                      fontSize: "14px",
-                      fontWeight: 600,
-                      color: "#000",
-                      mb: 1.5,
-                    }}
-                  >
-                    Overall Risk Level
-                  </Typography>
-                  <Typography
-                    sx={{
-                      fontSize: "14px",
-                      color: "#000",
-                      mb: 1.5,
-                    }}
-                  >
-                    {overallriskLevel}
-                  </Typography>
-                </Grid>
-              )
-            ) : allriskAssesmentData?.headers?.[0]?.assessmentStatus !==
-              "DRAFT" ? (
-              <Grid sx={{ mt: 3, display: "flex", gap: 2 }}>
-                <Typography
-                  sx={{
-                    fontSize: "14px",
-                    fontWeight: 600,
-                    color: "#000",
-                    mb: 1.5,
-                  }}
-                >
-                  Overall Risk Level
-                </Typography>
-                <Typography
-                  sx={{
-                    fontSize: "14px",
-                    color: "#000",
-                    mb: 1.5,
-                  }}
-                >
-                  {overallriskLevel}
-                </Typography>
-              </Grid>
             ) : (
-              ""
-            )} */}
+              <TableContainer sx={{ border: "1px solid #DDDEE0" }}>
+                <Table>
+                  <TableHead sx={{ bgcolor: "#F5F5F5" }}>
+                    <TableRow>
+                      <TableCell>Process</TableCell>
+                      <TableCell>Identified risk</TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>
+                        Applicable <span style={{ color: "#E63946" }}>*</span>
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>
+                        Risk level <span style={{ color: "#E63946" }}>*</span>
+                      </TableCell>
+                      <TableCell>Observation</TableCell>
+                    </TableRow>
+                  </TableHead>
+
+                  {loading ? (
+                    <TableBody>
+                      <TableRow>
+                        <TableCell colSpan={5} align='center'>
+                          <CircularProgress />
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  ) : (
+                    <TableBody>
+                      <TableRow>
+                        <TableCell colSpan={5} align='center'>
+                          "No Data Available"
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  )}
+                </Table>
+              </TableContainer>
+            )}
           </Grid>
 
           {/* Your Next Action Section */}
 
           {isEditable ? (
             <>
-              {/* <Grid
-                  sx={{
-                    p: 3,
-                    mt: 3,
-                    border: "1px solid #DDDEE0",
-                    backgroundColor: "#fff",
-                    boxShadow: "none",
-                  }}
-                > */}
-
               <Grid container spacing={3}>
                 <Grid size={{ lg: 12, xs: 12, md: 12, sm: 12 }} sx={{ mt: 3 }}>
                   <Typography
@@ -584,10 +704,6 @@ export default function RiskAssessment(props) {
                     }}
                   >
                     Comments
-                    {/* {(decision === "RESUBMITTED" ||
-                        decision === "REJECTED") && (
-                        <span style={{ color: "#E63946" }}> *</span>
-                      )} */}
                   </Typography>
 
                   <TextField
@@ -596,37 +712,12 @@ export default function RiskAssessment(props) {
                       setComments(e.target.value);
                       setErrorMessage("");
                     }}
-                    // disabled={
-                    //   decision !== "REJECTED" &&
-                    //   decision !== "RESUBMITTED" &&
-                    //   (!riskData?.length ||
-                    //     !riskData.every(
-                    //       (item) =>
-                    //         item.status?.trim() &&
-                    //         (item.status === "No" || item.riskLevel?.trim()),
-                    //     ))
-                    // }
                     placeholder='Enter the Comments'
                     multiline
                     rows={4}
                     variant='outlined'
                     fullWidth
                   />
-
-                  {/* {(decision === "RESUBMITTED" || decision === "REJECTED") &&
-                      !comments.trim() && (
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: "#E63946",
-                            display: "block",
-                            mt: 0.5,
-                            fontSize: "12px",
-                          }}
-                        >
-                          Comments are required for this decision
-                        </Typography>
-                      )} */}
                 </Grid>
               </Grid>
 
@@ -638,6 +729,24 @@ export default function RiskAssessment(props) {
               >
                 <Grid item xs={12} sm='auto'>
                   <Button
+                    disabled={
+                      (isEditable &&
+                        (riskData?.length ?? 0) > 0 &&
+                        riskData.some(
+                          (row) =>
+                            row.is_applicable == null ||
+                            row.is_applicable === "" ||
+                            (row.is_applicable === true && !row.risk_level),
+                        )) ||
+                      (isEditable &&
+                        (riskData?.length ?? 0) === 0 &&
+                        defaultRiskData.some(
+                          (row) =>
+                            row.is_applicable == null ||
+                            row.is_applicable === "" ||
+                            (row.is_applicable === true && !row.risk_level),
+                        ))
+                    }
                     variant='outlined'
                     onClick={() => handleSubmit("COMPLETED")}
                     sx={{
@@ -661,11 +770,11 @@ export default function RiskAssessment(props) {
                     onClick={() => {
                       setModal(true);
                     }}
-                    disabled={
-                      !riskData?.some(
-                        (item) => item.status?.trim() || item.riskLevel?.trim(),
-                      )
-                    }
+                    // disabled={
+                    //   !riskData?.some(
+                    //     (item) => item.status?.trim() || item.riskLevel?.trim(),
+                    //   )
+                    // }
                     sx={{
                       ...buttonStyle,
                       color: "#E63946",
@@ -684,11 +793,6 @@ export default function RiskAssessment(props) {
                   <Button
                     variant='outlined'
                     onClick={() => handleSubmit("DRAFT")}
-                    disabled={
-                      !riskData?.some(
-                        (item) => item.status?.trim() || item.riskLevel?.trim(),
-                      )
-                    }
                     sx={{
                       ...buttonStyle,
                       color: "#E63946",

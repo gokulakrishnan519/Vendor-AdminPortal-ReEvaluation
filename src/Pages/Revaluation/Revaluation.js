@@ -63,6 +63,10 @@ import Revaluationtop from "./Revaluationtop";
 import RevaluationSetting from "./RevaluationDetails/RevaluationSetting";
 import RequestRevaluation from "./RevaluationDetails/RequestRevaluation";
 import Settingicon from "../../Images/Revaluation/Revaluation Set up 1.png";
+import SettingsIcon from "@mui/icons-material/Settings";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import ManageSearchIcon from "@mui/icons-material/ManageSearch";
+// import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 
 const headerCellStyle = {
   fontSize: "12px",
@@ -318,7 +322,7 @@ export default function Revaluation() {
 
     try {
       const res = await axios.get(
-        "http://10.10.0.115:8095/vendor-reevaluation/home",
+        "http://10.50.20.89:9091/vendor-reevaluation/home",
       );
 
       console.log(res.data.all_vendors);
@@ -388,7 +392,9 @@ export default function Revaluation() {
   const open = Boolean(anchorEl);
 
   useEffect(() => {
-    fetchVendorlist();
+    if (modal == false) {
+      fetchVendorlist();
+    }
   }, [modal]);
 
   const filteredRows = Array.isArray(rows)
@@ -409,7 +415,7 @@ export default function Revaluation() {
 
         const riskMatch =
           riskLevel.length === 0 ||
-          riskLevel.includes(String(row?.riskLevel ?? ""));
+          riskLevel.includes(String(row?.risklevel ?? ""));
 
         /* Status */
 
@@ -432,6 +438,7 @@ export default function Revaluation() {
 
   console.log(documentStatus);
   console.log(appliedFilters);
+  console.log(riskLevel);
 
   const clickdocumentissue = () => {
     setAppliedFilters({
@@ -599,7 +606,7 @@ export default function Revaluation() {
                       }}
                     >
                       {/* Filter Button */}
-                      <Button
+                      {/* <Button
                         variant='outlined'
                         onClick={handleClick}
                         sx={{
@@ -641,12 +648,10 @@ export default function Revaluation() {
                             }}
                           />
                         </Grid>
-                      </Button>
+                      </Button> */}
                       <Button
                         variant='outlined'
-                        onClick={() => {
-                          setModal2(true);
-                        }}
+                        onClick={handleClick}
                         sx={{
                           borderRadius: "6px",
                           textTransform: "none",
@@ -667,16 +672,28 @@ export default function Revaluation() {
                           justifyContent='space-between'
                           sx={{ gap: 1 }}
                         >
-                          <img
-                            src={Settingicon}
-                            alt='filter'
-                            style={{
-                              width: 15,
-                              height: 15,
-                              objectFit: "contain",
-                            }}
-                          />
+                          <ManageSearchIcon sx={{ fontSize: 19 }} />
+                          <KeyboardArrowDownIcon sx={{ fontSize: 18 }} />
                         </Grid>
+                      </Button>
+                      <Button
+                        variant='outlined'
+                        onClick={() => setModal2(true)}
+                        sx={{
+                          borderRadius: "6px",
+                          textTransform: "none",
+                          minWidth: "auto",
+                          padding: "7px 12px",
+                          backgroundColor: "#f5f5f5",
+                          borderColor: "#ddd",
+                          color: "#555",
+                          "&:hover": {
+                            backgroundColor: "#eee",
+                            borderColor: "#ccc",
+                          },
+                        }}
+                      >
+                        <SettingsOutlinedIcon sx={{ fontSize: 18 }} />
                       </Button>
 
                       {/* New Prospect */}
@@ -702,13 +719,17 @@ export default function Revaluation() {
                 <Grid sx={{ mt: 1 }}>
                   {/* Table */}
 
-                  {documentStatus == [] && (
+                  {Object.values(appliedFilters).some((value) =>
+                    Array.isArray(value)
+                      ? value.length > 0
+                      : typeof value === "string" && value.trim() !== "",
+                  ) && (
                     <>
                       <Box
                         sx={{
                           display: "flex",
                           alignItems: "center",
-                          gap: 2,
+                          gap: 1.5,
                           flexWrap: "wrap",
                           fontFamily: "Poppins, sans-serif",
                         }}
@@ -716,7 +737,7 @@ export default function Revaluation() {
                         {/* Filter Results Label */}
                         <Typography
                           sx={{
-                            fontSize: "14px",
+                            fontSize: "12px",
                             fontWeight: 500,
                             color: "#242424",
                             fontFamily: "Poppins, sans-serif",
@@ -726,80 +747,135 @@ export default function Revaluation() {
                           Filter Results
                         </Typography>
 
-                        {/* Selected Filter Chip */}
+                        {/* Applied Filter Chips */}
+                        {Object.entries(appliedFilters).map(([key, value]) => {
+                          const hasValue = Array.isArray(value)
+                            ? value.length > 0
+                            : typeof value === "string" && value.trim() !== "";
 
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1.5,
-                            backgroundColor: "#E5EEFD",
-                            borderRadius: "30px",
-                            px: 2.5,
-                            py: 0.8,
-                          }}
-                        >
-                          <Typography
-                            sx={{
-                              fontSize: "14px",
-                              fontWeight: 400,
-                              color: "#0754CD",
-                              fontFamily: "Poppins, sans-serif",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            Document Status
-                          </Typography>
+                          if (!hasValue) return null;
 
-                          <Typography
-                            sx={{
-                              fontSize: "14px",
-                              fontWeight: 600,
-                              color: "#0754CD",
-                              fontFamily: "Poppins, sans-serif",
-                            }}
-                          >
-                            {documentStatus}
-                          </Typography>
+                          const labels = {
+                            search: "Search",
+                            riskLevel: "Risk Level",
+                            status: "Status",
+                            documentStatus: "Document Status",
+                          };
 
-                          <IconButton
-                            size='small'
-                            onClick={() => {
-                              setAppliedFilters({
-                                ...appliedFilters,
-                                documentStatus: [],
-                              });
-                              setDocumentStatus([]);
-                            }}
-                            aria-label='Remove document status filter'
-                            sx={{
-                              p: 0,
-                              ml: 0.5,
-                              color: "#0754CD",
-                              "&:hover": {
-                                backgroundColor: "transparent",
-                                color: "#003A9B",
-                              },
-                            }}
-                          >
-                            <CloseIcon sx={{ fontSize: 16 }} />
-                          </IconButton>
-                        </Box>
+                          const displayValue = Array.isArray(value)
+                            ? value
+                                .map((item) =>
+                                  key === "riskLevel"
+                                    ? riskLabels[item] || item
+                                    : key === "status"
+                                      ? statusLabels[item] || item
+                                      : key === "documentStatus"
+                                        ? documentStatusLabels[item] || item
+                                        : item,
+                                )
+                                .join(", ")
+                            : value;
 
-                        {/* Clear All Button */}
+                          // Remove individual applied filter
+                          const removeFilter = () => {
+                            const emptyValue = Array.isArray(value) ? [] : "";
 
+                            setAppliedFilters((prev) => ({
+                              ...prev,
+                              [key]: emptyValue,
+                            }));
+
+                            if (key === "search") setSearch("");
+                            if (key === "riskLevel") setRiskLevel([]);
+                            if (key === "status") setStatus([]);
+                            if (key === "documentStatus") setDocumentStatus([]);
+
+                            setPage(0);
+                          };
+
+                          return (
+                            <Box
+                              key={key}
+                              sx={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 0.75,
+                                backgroundColor: "#E5EEFD",
+                                borderRadius: "30px",
+                                px: 1.5,
+                                py: 0.5,
+                                fontFamily: "Poppins, sans-serif",
+                              }}
+                            >
+                              {/* Filter Name */}
+                              <Typography
+                                sx={{
+                                  fontSize: "12px",
+                                  fontWeight: 400,
+                                  color: "#0754CD",
+                                  fontFamily: "Poppins, sans-serif",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {labels[key] || key}
+                              </Typography>
+
+                              {/* Filter Value */}
+                              <Typography
+                                sx={{
+                                  fontSize: "12px",
+                                  fontWeight: 600,
+                                  color: "#0754CD",
+                                  fontFamily: "Poppins, sans-serif",
+                                  maxWidth: 250,
+                                  overflowWrap: "anywhere",
+                                }}
+                              >
+                                {displayValue}
+                              </Typography>
+
+                              {/* Cancel Individual Filter */}
+                              <IconButton
+                                size='small'
+                                onClick={removeFilter}
+                                aria-label={`Remove ${labels[key] || key} filter`}
+                                sx={{
+                                  p: 0,
+                                  ml: 0.25,
+                                  color: "#0754CD",
+                                  "&:hover": {
+                                    backgroundColor: "transparent",
+                                    color: "#003A9B",
+                                  },
+                                }}
+                              >
+                                <CloseIcon sx={{ fontSize: 14 }} />
+                              </IconButton>
+                            </Box>
+                          );
+                        })}
+
+                        {/* Clear All Filters */}
                         <Button
                           onClick={() => {
+                            setSearch("");
+                            setRiskLevel([]);
+                            setStatus([]);
+                            setDocumentStatus([]);
+
                             setAppliedFilters({
-                              ...appliedFilters,
+                              search: "",
+                              riskLevel: [],
+                              status: [],
                               documentStatus: [],
                             });
-                            setDocumentStatus([]);
+
+                            setPage(0);
                           }}
                           sx={{
                             textTransform: "none",
                             color: "#0754CD",
-                            fontSize: "14px",
+                            fontSize: "12px",
                             fontWeight: 500,
                             fontFamily: "Poppins, sans-serif",
                             textDecoration: "underline",
@@ -815,6 +891,7 @@ export default function Revaluation() {
                           Clear all
                         </Button>
                       </Box>
+
                       <br />
                     </>
                   )}
@@ -880,15 +957,19 @@ export default function Revaluation() {
                                   hover
                                   sx={{
                                     cursor:
-                                      row.status != "Not Started"
+                                      row.status !== "Not Started" &&
+                                      row.status !== "Awaiting Response"
                                         ? "pointer"
-                                        : "",
+                                        : "default",
                                     "&:hover": {
                                       backgroundColor: "#F8FAFC",
                                     },
                                   }}
                                   onClick={() => {
-                                    if (row.status != "Not Started") {
+                                    if (
+                                      row.status !== "Not Started" &&
+                                      row.status !== "Awaiting Response"
+                                    ) {
                                       navigate("/ParentReevaluation", {
                                         state: {
                                           riskLevel: row.risklevel,

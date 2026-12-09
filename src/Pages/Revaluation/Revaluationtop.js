@@ -78,7 +78,7 @@ export default function Revaluationtop(props) {
     {
       title: "Document Issue",
       value: propsData?.document_issues,
-      description: "Vendors with exoired or expiring documents",
+      description: "Vendors with expired and expiring documents",
       icon: documentissue,
       gradient: "linear-gradient(135deg, #ffffff 0%, #fafafa 100%)",
       border: "1.5px solid #DDDEE0",
@@ -117,26 +117,28 @@ export default function Revaluationtop(props) {
                   border: stat.border,
                   borderRadius: "12px",
 
-                  cursor: isDocumentIssue ? "pointer" : "default",
+                  //cursor: isDocumentIssue ? "pointer" : "default",
+                  cursor: "default",
+                  transition: "none",
 
-                  transition: isDocumentIssue
-                    ? "transform 0.2s ease, box-shadow 0.2s ease"
-                    : "none",
+                  // transition: isDocumentIssue
+                  //   ? "transform 0.2s ease, box-shadow 0.2s ease"
+                  //   : "none",
 
-                  "&:hover": isDocumentIssue
-                    ? {
-                        transform: "translateY(-3px)",
-                        boxShadow: "0 8px 24px rgba(0,0,0,0.10)",
-                      }
-                    : {},
+                  // "&:hover": isDocumentIssue
+                  //   ? {
+                  //       transform: "translateY(-3px)",
+                  //       boxShadow: "0 8px 24px rgba(0,0,0,0.10)",
+                  //     }
+                  //   : {},
 
                   textDecoration: "none",
                 }}
-                onClick={() => {
-                  if (isDocumentIssue) {
-                    props.clickdocumentissue();
-                  }
-                }}
+                // onClick={() => {
+                //   if (isDocumentIssue) {
+                //     props.clickdocumentissue();
+                //   }
+                // }}
               >
                 <Grid
                   sx={{
@@ -161,18 +163,21 @@ export default function Revaluationtop(props) {
                         fontFamily: "Poppins, sans-serif",
                         fontWeight: 500,
                         fontSize: "0.95rem",
-                        color:
-                          stat.title === "Document Issue"
-                            ? "#1976d2"
-                            : "#1a1a2e",
-                        textDecoration:
-                          stat.title === "Document Issue"
-                            ? "underline"
-                            : "none",
-                        cursor:
-                          stat.title === "Document Issue"
-                            ? "pointer"
-                            : "default",
+                        // color:
+                        //   stat.title === "Document Issue"
+                        //     ? "#1976d2"
+                        //     : "#1a1a2e",
+                        color: "#1a1a2e",
+                        textDecoration: "none",
+                        // textDecoration:
+                        //   stat.title === "Document Issue"
+                        //     ? "underline"
+                        //     : "none",
+                        // cursor:
+                        //   stat.title === "Document Issue"
+                        //     ? "pointer"
+                        //     : "default",
+                        cursor: "default",
                         lineHeight: 1.3,
                         maxWidth: "75%",
                       }}

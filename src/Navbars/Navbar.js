@@ -254,7 +254,7 @@ export default function Navbar({ children }) {
   const getNotificationCount = async () => {
     try {
       const res = await axios.get(
-        `http://10.10.0.115:8095/notifications/count?vendor_account=${sessionStorage.getItem("vend_account")}`,
+        `http://10.50.20.89:9091/notifications/count?vendor_account=${sessionStorage.getItem("vend_account")}`,
       );
 
       console.log(res.data);
@@ -287,7 +287,7 @@ export default function Navbar({ children }) {
 
     try {
       const res = await axios.post(
-        `http://10.10.0.115:8095/notifications/unread`,
+        `http://10.50.20.89:9091/notifications/unread`,
         payload,
       );
 
@@ -609,7 +609,7 @@ export default function Navbar({ children }) {
 
                   try {
                     await axios.post(
-                      `http://10.10.0.115:8095/notifications/read-all`,
+                      `http://10.50.20.89:9091/notifications/read-all`,
                       payload,
                     );
                     console.log();
@@ -653,7 +653,7 @@ export default function Navbar({ children }) {
 
                         try {
                           await axios.post(
-                            `http://10.10.0.115:8095/notifications/read`,
+                            `http://10.50.20.89:9091/notifications/read`,
                             payload,
                           );
 
@@ -827,7 +827,7 @@ export default function Navbar({ children }) {
                 Hi, {sessionStorage.getItem("FullName")} !
               </Typography>
 
-              <Button
+              {/* <Button
                 variant='outlined'
                 sx={{
                   textTransform: "none",
@@ -844,7 +844,7 @@ export default function Navbar({ children }) {
                 }}
               >
                 Access Management
-              </Button>
+              </Button> */}
             </Box>
 
             <Divider sx={{ my: 2 }} />

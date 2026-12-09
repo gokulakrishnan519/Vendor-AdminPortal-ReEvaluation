@@ -149,6 +149,7 @@ export default function ParentReevaluation() {
   const [formData, setFormData] = useState({});
   const [loading, setLoading] = useState(false);
   const [getTopData, setGetTopData] = useState(null);
+  const [topStatus, setTopStatus] = useState(null);
   const [riskLevelUpdate, setRiskLevelUpdate] = useState(false);
 
   const location = useLocation();
@@ -204,7 +205,7 @@ export default function ParentReevaluation() {
 
     try {
       const response = await axios.post(
-        "http://10.10.0.115:8095/api/vendor-onboarding/fetch",
+        "http://10.50.20.89:9091/api/vendor-onboarding/fetch",
         payload,
         {
           headers: {
@@ -357,12 +358,12 @@ export default function ParentReevaluation() {
       });
 
       setLoading(false);
-    } catch (error) {
-      // const errorMessage =
-      //   error.response?.data?.message || error.message || "Login failed";
-
-      // navigate("/ErrorHandling");
-      // sessionStorage.setItem("errormessge", errorMessage);
+    } catch (err) {
+      const errorMessage =
+        err.response?.data?.message || err.message || "Login failed";
+      console.log(err);
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
       setLoading(false);
     }
   };
@@ -372,15 +373,15 @@ export default function ParentReevaluation() {
 
     try {
       const response = await axios.post(
-        "http://10.10.0.115:8095/vendor-reevaluation/risk-level/get",
+        "http://10.50.20.89:9091/vendor-reevaluation/summary",
         {
           reevaluation_id: revaluation_id,
         },
       );
 
-      const result = response.data?.data;
+      setGetTopData(response.data?.data.risk_level);
 
-      setGetTopData(response.data?.data.current_risk_level);
+      setTopStatus(response.data?.data.status_display);
     } catch (error) {
       const errorMessage =
         error.response?.data?.message ||
@@ -503,18 +504,18 @@ export default function ParentReevaluation() {
                   <Grid item>
                     <Typography>
                       <b>Risk Level</b>&nbsp;&nbsp;{" "}
-                      {riskLevel == null ? (
+                      {getTopData == null ? (
                         "-"
                       ) : (
                         <Chip
-                          label={String(getTopData || "-")
+                          label={String(getTopData)
                             .toLowerCase()
                             .replace(/\b\w/g, (char) => char.toUpperCase())}
                           size='small'
                           sx={{
                             backgroundColor:
                               riskColors[
-                                String(getTopData || "")
+                                String(getTopData)
                                   .toLowerCase()
                                   .replace(/\b\w/g, (char) =>
                                     char.toUpperCase(),
@@ -553,18 +554,39 @@ export default function ParentReevaluation() {
                     <Typography fontWeight={600} mr={2}>
                       Status
                     </Typography>
-                    {status == null ? (
+                    {topStatus == null ? (
                       "-"
                     ) : (
                       <Chip
-                        label={statusLabels[status] || status || "-"}
+                        label={String(topStatus)
+                          .toLowerCase()
+                          .replace(/\b\w/g, (char) => char.toUpperCase())}
                         size='small'
                         sx={{
-                          backgroundColor: statusColors[status]?.bg,
-                          color: statusColors[status]?.color,
+                          backgroundColor:
+                            statusColors[
+                              String(topStatus)
+                                .toLowerCase()
+                                .replace(/\b\w/g, (char) => char.toUpperCase())
+                            ]?.bg,
+                          color:
+                            statusColors[
+                              String(topStatus || "")
+                                .toLowerCase()
+                                .replace(/\b\w/g, (char) => char.toUpperCase())
+                            ]?.color,
                           ...chipStyle,
                         }}
                       />
+                      // <Chip
+                      //   label={statusLabels[status] || status || "-"}
+                      //   size='small'
+                      //   sx={{
+                      //     backgroundColor: statusColors[status]?.bg,
+                      //     color: statusColors[status]?.color,
+                      //     ...chipStyle,
+                      //   }}
+                      // />
                     )}
                   </Grid>
                 </Grid>

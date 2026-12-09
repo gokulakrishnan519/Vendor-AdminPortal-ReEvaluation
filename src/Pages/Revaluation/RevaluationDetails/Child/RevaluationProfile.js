@@ -24,6 +24,7 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import dayjs from "dayjs";
 import Loading from "../../../../Loading/Loading";
+import { useNavigate } from "react-router-dom";
 
 const RISK_STYLES = {
   Critical: {
@@ -47,29 +48,6 @@ const RISK_STYLES = {
     color: "#21BFA7",
   },
 };
-
-// const RISK_STYLES = {
-//   Critical: {
-//     color: "#E83E70",
-//     bg: "#FCE7EF",
-//   },
-//   High: {
-//     color: "#FF3366",
-//     bg: "#FDEBF0",
-//   },
-//   Elevated: {
-//     color: "#FF6B00",
-//     bg: "#FFF0E8",
-//   },
-//   Medium: {
-//     color: "#FF9800",
-//     bg: "#FFF4E2",
-//   },
-//   Low: {
-//     color: "#00BFA5",
-//     bg: "#E7F8F5",
-//   },
-// };
 
 const RiskChip = ({ level }) => {
   const normalizedLevel =
@@ -108,6 +86,7 @@ export default function RevaluationProfile({
   const [snackbarSeverity, setSnackbarSeverity] = useState("success");
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [riskLevelList, setRiskLevelList] = useState(null);
 
   const handleChangePage = (event, newPage) => {
     setPage(newPage);
@@ -141,7 +120,7 @@ export default function RevaluationProfile({
 
     try {
       const response = await fetch(
-        "http://10.10.0.115:8095/vendor-reevaluation/history/get",
+        "http://10.50.20.89:9091/vendor-reevaluation/history/get",
         {
           method: "Post",
           headers: {
@@ -154,9 +133,9 @@ export default function RevaluationProfile({
       const data = await response.json();
       setRiskLevelData(data.data);
       setDraft(
-        data?.data?.reevaluation?.risk_level == null
+        data?.data?.current_risk_level == null
           ? ""
-          : data.data.reevaluation.risk_level,
+          : data.data.current_risk_level,
       );
       setLoading(false);
       return data;
@@ -181,7 +160,7 @@ export default function RevaluationProfile({
 
     try {
       const response = await fetch(
-        "http://10.10.0.115:8095/vendor-reevaluation/risk-level/update",
+        "http://10.50.20.89:9091/vendor-reevaluation/risk-level/update",
         {
           method: "POST",
           headers: {
@@ -219,6 +198,38 @@ export default function RevaluationProfile({
       return null;
     }
   };
+
+  const navigate = useNavigate();
+
+  const getSetting = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(
+        "http://10.50.20.89:9091/vendor-reevaluation/settings",
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+        },
+      );
+
+      const data = await response.json();
+      setRiskLevelList(data.data.reevaluation_periods || []);
+      return data;
+    } catch (err) {
+      const errorMessage =
+        err.response?.data?.message || err.message || "Login failed";
+      console.log(err);
+      navigate("/ErrorHandling");
+      sessionStorage.setItem("errormessge", errorMessage);
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    getSetting();
+  }, []);
 
   return (
     <>
@@ -291,7 +302,7 @@ export default function RevaluationProfile({
               </>
             ) : (
               <>
-                <FormControl size='small' sx={{ minWidth: 120 }}>
+                {/* <FormControl size='small' sx={{ minWidth: 120 }}>
                   <Select
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
@@ -308,6 +319,52 @@ export default function RevaluationProfile({
                           sx={{ display: "flex", justifyContent: "center" }}
                         >
                           <RiskChip level={level} />
+                        </Grid>
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl> */}
+
+                <FormControl size='small' sx={{ minWidth: 160 }}>
+                  <Select
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    renderValue={(v) => {
+                      const selected = riskLevelList.find(
+                        (item) => item.risk_level === v,
+                      );
+
+                      return selected ? (
+                        <RiskChip level={selected.risk_level} />
+                      ) : (
+                        v
+                      );
+                    }}
+                    sx={{
+                      height: 33,
+                      fontSize: 12,
+                    }}
+                    MenuProps={{ PaperProps: { sx: { mt: 0.5 } } }}
+                  >
+                    {riskLevelList?.map((item) => (
+                      <MenuItem
+                        key={item.risk_period_id}
+                        value={item.risk_level}
+                      >
+                        <Grid
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            width: "100%",
+                            gap: 2,
+                          }}
+                        >
+                          <RiskChip level={item.risk_level} />
+
+                          <span style={{ fontSize: 12, color: "#555" }}>
+                            {item.value} {item.unit}
+                          </span>
                         </Grid>
                       </MenuItem>
                     ))}
